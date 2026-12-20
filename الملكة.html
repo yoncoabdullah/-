@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glowing Lilies</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040203;color:#f8dce9;font-family:system-ui,sans-serif}
+canvas{display:block;width:100vw;height:100vh}
+.panel{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:9px;align-items:center;flex-wrap:wrap;justify-content:center;width:min(94vw,520px);padding:10px 12px;background:#160b12cc;border:1px solid #a94b77;border-radius:16px;backdrop-filter:blur(10px)}
+button,.file{border:1px solid #d65b96;background:#321322;color:#ffe8f2;border-radius:999px;padding:9px 14px;font-size:14px;cursor:pointer}
+input[type=file]{display:none}.hint{font-size:11px;color:#cdaabd;text-align:center;width:100%}
+audio{display:none}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="panel">
+  <label class="file" for="song">♫ اختار أغنية</label><input id="song" type="file" accept="audio/*">
+  <button id="play">تشغيل الأغنية</button><button id="pause">إيقاف مؤقت</button>
+  <div class="hint" id="status">اختار ملف MP3 أو أي ملف صوتي من جهازك</div>
+</div>
+<audio id="audio" loop></audio>
+<script>
+const canvas=document.querySelector('#scene'),ctx=canvas.getContext('2d');
+let W,H,dpr,stars=[],petals=[],start=performance.now(),audio=document.querySelector('#audio');
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);stars=Array.from({length:150},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.8+.3,p:Math.random()*7}));}
+addEventListener('resize',resize);resize();
+function flower(x,y,s,t,delay){
+ const bloom=Math.max(0,Math.min(1,(t-delay)/3.0));
+ ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(t*.35+delay)*.035);ctx.scale(s,s);
+ // stem and leaves
+ ctx.lineWidth=3;ctx.strokeStyle='#8cc77b';ctx.shadowColor='#a5ff9b';ctx.shadowBlur=13;
+ ctx.beginPath();ctx.moveTo(0,145);ctx.quadraticCurveTo(-18,55,0,-5);ctx.stroke();
+ for(let i=0;i<2;i++){ctx.save();ctx.translate(i?0:0,75+i*35);ctx.rotate(i?-.55:2.7);ctx.fillStyle='#4c9b61';ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(35,-24,65,-12);ctx.quadraticCurveTo(36,13,0,0);ctx.fill();ctx.restore();}
+ // six luminous petals gradually opening
+ for(let i=0;i<6;i++){
+   let a=i*Math.PI/3, spread=.18+bloom*.82;
+   ctx.save();ctx.rotate(a);
+   ctx.translate(0,-8);
+   ctx.scale(spread,1);
+   let g=ctx.createRadialGradient(0,-42,3,0,-42,74);
+   g.addColorStop(0,'#fff0f7');g.addColorStop(.25,'#ffb7d7');g.addColorStop(.68,'#ed4f9b');g.addColorStop(1,'#8f174f');
+   ctx.fillStyle=g;ctx.shadowColor='#ff5ca8';ctx.shadowBlur=26;
+   ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(-35,-25,-43,-88,0,-118);ctx.bezierCurveTo(43,-88,35,-25,0,0);ctx.fill();
+   ctx.strokeStyle='#ffe5f1';ctx.globalAlpha=.65;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(0,-5);ctx.quadraticCurveTo(2,-55,0,-110);ctx.stroke();ctx.globalAlpha=1;ctx.restore();
+ }
+ // stamens
+ ctx.shadowColor='#ffe5b0';ctx.shadowBlur=15;ctx.strokeStyle='#ffe5c0';ctx.lineWidth=2;
+ for(let i=0;i<7;i++){let a=i*Math.PI*2/7;let ex=Math.cos(a)*24,ey=-48+Math.sin(a)*18;
+ ctx.beginPath();ctx.moveTo(0,-10);ctx.quadraticCurveTo(ex*.45,-45,ex,ey);ctx.stroke();ctx.fillStyle=i===6?'#fff1cf':'#a84c35';ctx.beginPath();ctx.ellipse(ex,ey,4,7,a,0,Math.PI*2);ctx.fill();}
+ ctx.restore();
+}
+function draw(now){
+ let t=(now-start)/1000;ctx.fillStyle='#040203';ctx.fillRect(0,0,W,H);
+ let glow=ctx.createRadialGradient(W*.5,H*.53,5,W*.5,H*.53,Math.max(W,H)*.65);glow.addColorStop(0,'#260b1b');glow.addColorStop(1,'#040203');ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
+ for(const q of stars){let a=.3+.7*(.5+.5*Math.sin(t*1.5+q.p));ctx.globalAlpha=a;ctx.fillStyle='#ffd8ea';ctx.shadowColor='#ff7ab9';ctx.shadowBlur=8;ctx.beginPath();ctx.arc(q.x,q.y,q.r,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;ctx.shadowBlur=0;
+ // drifting mist ribbons
+ for(let j=0;j<5;j++){ctx.beginPath();for(let x=-20;x<W+30;x+=12){let y=H*(.57+j*.055)+Math.sin(x*.009+t*.35+j)*22+Math.sin(x*.021-t*.2)*9;if(x===-20)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.strokeStyle=j%2?'#d45b91':'#a95a70';ctx.globalAlpha=.055;ctx.lineWidth=20;ctx.shadowColor='#ff7bad';ctx.shadowBlur=28;ctx.stroke();}ctx.globalAlpha=1;ctx.shadowBlur=0;
+ const unit=Math.min(W/390,H/720);
+ flower(W*.5,H*.43,unit*.86,t,0);
+ flower(W*.23,H*.59,unit*.52,t,1.1);
+ flower(W*.78,H*.62,unit*.48,t,1.8);
+ // floating sparkles
+ for(let i=0;i<35;i++){let x=(i*97+Math.sin(t*.5+i)*25)%W,y=(H*.25+(i*61+t*13)%(H*.62));ctx.globalAlpha=.35+.55*(.5+.5*Math.sin(t*2+i));ctx.fillStyle='#ffe9f5';ctx.shadowColor='#ff6eae';ctx.shadowBlur=12;ctx.fillRect(x,y,2,2);}ctx.globalAlpha=1;ctx.shadowBlur=0;
+ requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+document.querySelector('#song').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;audio.src=URL.createObjectURL(f);document.querySelector('#status').textContent='تم اختيار: '+f.name+' — اضغط تشغيل الأغنية';});
+document.querySelector('#play').onclick=()=>audio.play().then(()=>document.querySelector('#status').textContent='الأغنية تعمل الآن').catch(()=>document.querySelector('#status').textContent='اختار أغنية أولاً');
+document.querySelector('#pause').onclick=()=>audio.pause();
+</script>
+</body></html>
